@@ -1,0 +1,1081 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>ESL Pro</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;600;700&display=swap" rel="stylesheet">
+    <style>
+        body {
+            font-family: 'Inter', sans-serif;
+        }
+        .activity-tab {
+            transition: all 0.3s ease;
+        }
+        .activity-tab.active {
+            background-color: #4f46e5;
+            color: white;
+        }
+        .option-btn {
+            transition: all 0.2s ease;
+        }
+        .correct {
+            animation: flash-green 0.5s ease;
+        }
+        .incorrect {
+            animation: flash-red 0.5s ease;
+        }
+        @keyframes flash-green {
+            0%, 100% { background-color: #10b981; border-color: #10b981; }
+            50% { background-color: #34d399; border-color: #34d399; }
+        }
+        @keyframes flash-red {
+            0%, 100% { background-color: #ef4444; border-color: #ef4444; }
+            50% { background-color: #f87171; border-color: #f87171; }
+        }
+        .word-scramble-dropzone {
+            min-height: 50px;
+        }
+        .word-block {
+            cursor: grab;
+        }
+        .word-block:active {
+            cursor: grabbing;
+        }
+        .confetti {
+            position: absolute;
+            width: 8px;
+            height: 16px;
+            background: #f00;
+            top: -20px;
+            animation: fall 3s linear forwards;
+        }
+        @keyframes fall {
+            to {
+                transform: translateY(100vh) rotate(360deg);
+                opacity: 0;
+            }
+        }
+        .floating-text {
+            position: absolute;
+            font-size: 1.5rem;
+            font-weight: bold;
+            color: #34d399; /* Tailwind green-400 */
+            pointer-events: none;
+            animation: float-up 1.5s ease-out forwards;
+            text-shadow: 0 0 5px rgba(0,0,0,0.5);
+        }
+        @keyframes float-up {
+            from {
+                transform: translateY(0) scale(1);
+                opacity: 1;
+            }
+            to {
+                transform: translateY(-60px) scale(1.2);
+                opacity: 0;
+            }
+        }
+    </style>
+</head>
+<body class="bg-gray-900 text-gray-200">
+
+    <!-- Level Up Modal -->
+    <div id="levelUpModal" class="hidden fixed inset-0 bg-black bg-opacity-75 flex items-center justify-center z-50">
+        <div id="confetti-container" class="absolute inset-0 overflow-hidden"></div>
+        <div class="text-center p-8 bg-gray-800 rounded-2xl shadow-lg border border-indigo-500">
+            <h2 class="text-4xl font-bold text-yellow-400 mb-4">LEVEL UP!</h2>
+            <p id="levelUpMessage" class="text-xl text-white"></p>
+        </div>
+    </div>
+
+    <!-- Feedback Message Container (for floating text) -->
+    <div id="feedbackContainer" class="fixed inset-0 pointer-events-none z-50"></div>
+
+    <div class="container mx-auto p-4 md:p-8 max-w-4xl">
+        <!-- Header -->
+        <header class="bg-gray-800 p-4 rounded-2xl shadow-lg flex flex-col sm:flex-row justify-between items-center mb-6 border border-gray-700">
+            <h1 class="text-3xl font-bold text-white mb-4 sm:mb-0">Language Pro</h1>
+            <div class="flex flex-col sm:flex-row items-center space-y-3 sm:space-y-0 sm:space-x-4 w-full sm:w-auto">
+                <div class="flex items-center space-x-4">
+                    <div id="levelIndicator" class="bg-indigo-600 text-white px-4 py-1 rounded-full text-sm font-semibold">Level 1: Novice</div>
+                    <div class="bg-gray-700 p-2 rounded-lg">
+                        <span class="text-2xl font-bold text-yellow-400" id="scoreCounter">0</span>
+                        <span class="text-sm">points</span>
+                    </div>
+                </div>
+                <div class="w-full sm:w-48 bg-gray-700 rounded-full h-2.5">
+                    <div id="levelProgressBar" class="bg-green-500 h-2.5 rounded-full" style="width: 0%; transition: width 0.5s ease-in-out;"></div>
+                </div>
+            </div>
+        </header>
+
+        <!-- Tab Navigation -->
+        <nav class="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-6 gap-2 mb-6">
+            <button data-activity="tenseTester" class="activity-tab active text-sm sm:text-base bg-gray-800 hover:bg-gray-700 p-3 rounded-lg">Tense Tester</button>
+            <button data-activity="prepositionPlacer" class="activity-tab text-sm sm:text-base bg-gray-800 hover:bg-gray-700 p-3 rounded-lg">Preposition Placer</button>
+            <button data-activity="articleAssistant" class="activity-tab text-sm sm:text-base bg-gray-800 hover:bg-gray-700 p-3 rounded-lg">Article Assistant</button>
+            <button data-activity="wordScramble" class="activity-tab text-sm sm:text-base bg-gray-800 hover:bg-gray-700 p-3 rounded-lg">Word Scramble</button>
+            <button data-activity="phrasalVerbFixer" class="activity-tab text-sm sm:text-base bg-gray-800 hover:bg-gray-700 p-3 rounded-lg">Phrasal Verb Fixer</button>
+            <button data-activity="confusingWords" class="activity-tab text-sm sm:text-base bg-gray-800 hover:bg-gray-700 p-3 rounded-lg">Confusing Words</button>
+        </nav>
+
+        <!-- Activity Area -->
+        <main id="activityArea" class="bg-gray-800 p-6 rounded-2xl shadow-inner min-h-[300px] border border-gray-700">
+            <!-- Tense Tester -->
+            <div id="tenseTester" class="activity-content"></div>
+            <!-- Preposition Placer -->
+            <div id="prepositionPlacer" class="activity-content hidden"></div>
+            <!-- Article Assistant -->
+            <div id="articleAssistant" class="activity-content hidden"></div>
+            <!-- Word Scramble -->
+            <div id="wordScramble" class="activity-content hidden"></div>
+            <!-- Phrasal Verb Fixer -->
+            <div id="phrasalVerbFixer" class="activity-content hidden"></div>
+            <!-- Confusing Words -->
+            <div id="confusingWords" class="activity-content hidden"></div>
+        </main>
+    </div>
+
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/tone/14.7.77/Tone.js"></script>
+    <script>
+        document.addEventListener('DOMContentLoaded', () => {
+
+            // --- STATE MANAGEMENT ---
+            let state = {
+                score: 0,
+                level: 1,
+                currentActivity: 'tenseTester',
+                attempts: 0,
+                currentQuestion: null,
+                recentlyAsked: {
+                    tenseTester: [],
+                    prepositionPlacer: [],
+                    articleAssistant: [],
+                    wordScramble: [],
+                    phrasalVerbFixer: [],
+                    confusingWords: [],
+                },
+            };
+
+            const synth = new Tone.Synth().toDestination();
+            const positiveMessages = ["Excellent!", "Superstar!", "You got it!", "Amazing!", "Well done!", "Perfect!"];
+
+            // --- DOM ELEMENTS ---
+            const scoreCounter = document.getElementById('scoreCounter');
+            const levelIndicator = document.getElementById('levelIndicator');
+            const activityTabs = document.querySelectorAll('.activity-tab');
+            const activityContents = document.querySelectorAll('.activity-content');
+            const levelUpModal = document.getElementById('levelUpModal');
+            const levelUpMessage = document.getElementById('levelUpMessage');
+            const feedbackContainer = document.getElementById('feedbackContainer');
+            const confettiContainer = document.getElementById('confetti-container');
+            const levelProgressBar = document.getElementById('levelProgressBar');
+
+            // --- QUESTIONS DATABASE ---
+            const questions = {
+                tenseTester: {
+                    1: [
+                        { q: "She (to go) to the store yesterday.", o: ["goes", "is going", "went"], a: "went" },
+                        { q: "They (to play) football every weekend.", o: ["play", "played", "are playing"], a: "play" },
+                        { q: "I (to eat) breakfast right now.", o: ["eat", "am eating", "ate"], a: "am eating" },
+                        { q: "He (to watch) TV every evening.", o: ["watches", "watched", "is watching"], a: "watches" },
+                        { q: "Look! The baby (to sleep).", o: ["sleeps", "is sleeping", "slept"], a: "is sleeping" },
+                        { q: "We (to visit) our grandparents last month.", o: ["visit", "visited", "are visiting"], a: "visited" },
+                        { q: "The sun (to rise) in the east.", o: ["rises", "rose", "is rising"], a: "rises" },
+                        { q: "My cat (to drink) milk every morning.", o: ["drinks", "drank", "is drinking"], a: "drinks" },
+                        { q: "She (to write) a letter to her friend last night.", o: ["writes", "wrote", "is writing"], a: "wrote" },
+                        { q: "Listen! Someone (to sing).", o: ["sings", "sang", "is singing"], a: "is singing" },
+                        { q: "Birds (to fly) south for the winter.", o: ["fly", "flew", "are flying"], a: "fly" },
+                        { q: "I (to clean) my room yesterday.", o: ["clean", "cleaned", "am cleaning"], a: "cleaned" },
+                        { q: "Water (to boil) at 100 degrees Celsius.", o: ["boils", "boiled", "is boiling"], a: "boils" },
+                        { q: "They (to build) a new house down the street.", o: ["build", "built", "are building"], a: "are building" },
+                        { q: "He (to wear) his new shoes today.", o: ["wears", "wore", "is wearing"], a: "is wearing" },
+                        { q: "Last year, I (to travel) to Spain.", o: ["travel", "traveled", "am traveling"], a: "traveled" },
+                        { q: "The children (to do) their homework at the moment.", o: ["do", "did", "are doing"], a: "are doing" },
+                        { q: "Nurses (to look) after patients in hospitals.", o: ["look", "looked", "are looking"], a: "look" },
+                        { q: "She (to lose) her keys yesterday.", o: ["loses", "lost", "is losing"], a: "lost" },
+                        { q: "He (to work) as a teacher.", o: ["works", "worked", "is working"], a: "works" },
+                        { q: "I (to wait) for the bus right now.", o: ["wait", "waited", "am waiting"], a: "am waiting" },
+                        { q: "The earth (to revolve) around the sun.", o: ["revolves", "revolved", "is revolving"], a: "revolves" },
+                        { q: "He (to break) his leg last week.", o: ["breaks", "broke", "is breaking"], a: "broke" },
+                        { q: "My brother (to play) the guitar.", o: ["plays", "played", "is playing"], a: "plays" },
+                        { q: "The phone (to ring). Can you answer it?", o: ["rings", "rang", "is ringing"], a: "is ringing" },
+                        { q: "I (to see) a great movie last night.", o: ["see", "saw", "am seeing"], a: "saw" },
+                        { q: "She usually (to walk) to school.", o: ["walks", "walked", "is walking"], a: "walks" },
+                        { q: "We (to have) dinner at a restaurant last Saturday.", o: ["have", "had", "are having"], a: "had" },
+                        { q: "The train (to leave) at 8:00 AM every morning.", o: ["leaves", "left", "is leaving"], a: "leaves" },
+                        { q: "What (to happen) in the street yesterday?", o: ["happens", "happened", "is happening"], a: "happened" }
+                    ],
+                    2: [
+                        { q: "He (to visit) Paris three times.", o: ["has visited", "visited", "visits"], a: "has visited" },
+                        { q: "While I was studying, the phone (to ring).", o: ["ring", "rang", "was ringing"], a: "rang" },
+                        { q: "I (to read) this book already.", o: ["read", "have read", "am reading"], a: "have read" },
+                        { q: "They (to travel) to Japan next year.", o: ["traveled", "will travel", "have traveled"], a: "will travel" },
+                        { q: "She (to clean) the house when I arrived.", o: ["cleaned", "was cleaning", "has cleaned"], a: "was cleaning" },
+                        { q: "I think it (to rain) tomorrow.", o: ["rains", "will rain", "is raining"], a: "will rain" },
+                        { q: "He (to live) in London since 2010.", o: ["lived", "has lived", "lives"], a: "has lived" },
+                        { q: "We (to watch) a movie when the power went out.", o: ["watched", "were watching", "have watched"], a: "were watching" },
+                        { q: "She (to finish) her work by 6 PM.", o: ["finished", "will finish", "has finished"], a: "will finish" },
+                        { q: "They (to not see) each other for a long time.", o: ["didn't see", "haven't seen", "don't see"], a: "haven't seen" },
+                        { q: "This time next week, I (to lie) on a beach.", o: ["will lie", "will be lying", "am lying"], a: "will be lying" },
+                        { q: "He (to lose) his wallet and can't find it.", o: ["lost", "has lost", "had lost"], a: "has lost" },
+                        { q: "The guests (to leave) before I got there.", o: ["left", "had left", "were leaving"], a: "had left" },
+                        { q: "I (to go) to the gym later today.", o: ["go", "will go", "am going"], a: "am going" },
+                        { q: "She (to work) in that company for five years.", o: ["worked", "has been working", "works"], a: "has been working" },
+                        { q: "He was tired because he (to work) all day.", o: ["worked", "had worked", "was working"], a: "had worked" },
+                        { q: "I (to never be) to Australia.", o: ["was never", "have never been", "am never"], a: "have never been" },
+                        { q: "The population of the city (to grow) rapidly.", o: ["grows", "is growing", "grew"], a: "is growing" },
+                        { q: "Look at those clouds! It (to rain) soon.", o: ["will rain", "is going to rain", "rains"], a: "is going to rain" },
+                        { q: "She (to just finish) her exams.", o: ["just finished", "has just finished", "had just finished"], a: "has just finished" },
+                        { q: "He asked me if I (to see) his keys.", o: ["saw", "had seen", "have seen"], a: "had seen" },
+                        { q: "We (to have) a party next Saturday.", o: ["have", "will have", "are having"], a: "are having" },
+                        { q: "The concert (to start) at 8 PM.", o: ["starts", "will start", "is starting"], a: "starts" },
+                        { q: "I (to not hear) from him for a week.", o: ["didn't hear", "haven't heard", "don't hear"], a: "haven't heard" },
+                        { q: "When I arrived, they (to already eat).", o: ["already ate", "had already eaten", "were already eating"], a: "had already eaten" },
+                        { q: "He (to write) three books so far.", o: ["wrote", "has written", "writes"], a: "has written" },
+                        { q: "The new bridge (to be) built at the moment.", o: ["is built", "is being built", "builds"], a: "is being built" },
+                        { q: "She told me she (to be) tired.", o: ["is", "was", "had been"], a: "was" },
+                        { q: "I (to call) you as soon as I arrive.", o: ["call", "will call", "am calling"], a: "will call" },
+                        { q: "They (to build) that skyscraper for two years.", o: ["built", "have been building", "were building"], a: "have been building" }
+                    ],
+                    3: [
+                        { q: "By next year, I (to finish) my degree.", o: ["will have finished", "finished", "will finish"], a: "will have finished" },
+                        { q: "She (to be) waiting for three hours before he finally arrived.", o: ["waited", "had been waiting", "is waiting"], a: "had been waiting" },
+                        { q: "If I had known, I (to help) you.", o: ["would help", "will help", "would have helped"], a: "would have helped" },
+                        { q: "He (to study) for five hours by the time the exam starts.", o: ["will be studying", "will have been studying", "studied"], a: "will have been studying" },
+                        { q: "The movie (to start) by the time we got to the cinema.", o: ["started", "had started", "was starting"], a: "had started" },
+                        { q: "I wish I (to have) more free time.", o: ["have", "had", "would have"], a: "had" },
+                        { q: "This delicious meal (to cook) by a famous chef.", o: ["was cooked", "cooked", "had been cooked"], a: "was cooked" },
+                        { q: "It is essential that he (to be) on time.", o: ["is", "be", "was"], a: "be" },
+                        { q: "Having finished his work, he (to go) home.", o: ["went", "had gone", "was going"], a: "went" },
+                         { q: "She would be a great musician if she (to practice) more.", o: ["practices", "practiced", "would practice"], a: "practiced" },
+                        { q: "The report (to submit) by the end of the day.", o: ["must submit", "must be submitted", "submits"], a: "must be submitted" },
+                        { q: "He acted as though he (to not know) me.", o: ["didn't know", "hadn't known", "doesn't know"], a: "hadn't known" },
+                        { q: "If I were you, I (to take) the job.", o: ["will take", "would take", "took"], a: "would take" },
+                        { q: "By 2030, scientists (to find) a cure for the disease.", o: ["will find", "will have found", "are finding"], a: "will have found" },
+                        { q: "The house (to paint) at the moment.", o: ["paints", "is painting", "is being painted"], a: "is being painted" },
+                        { q: "She regrets (to not study) harder for the exam.", o: ["not studying", "not to study", "not have studied"], a: "not studying" },
+                        { q: "He denied (to steal) the money.", o: ["to steal", "stealing", "to have stolen"], a: "stealing" },
+                        { q: "It's time we (to leave).", o: ["leave", "left", "are leaving"], a: "left" },
+                        { q: "I would rather you (to not tell) anyone.", o: ["don't tell", "didn't tell", "not to tell"], a: "didn't tell" },
+                        { q: "The problem is difficult, but it (to can be solved).", o: ["can be solved", "can solve", "is solved"], a: "can be solved" },
+                        { q: "He looked as if he (to see) a ghost.", o: ["saw", "had seen", "has seen"], a: "had seen" },
+                        { q: "Should you need any help, I (to be) in my office.", o: ["am", "will be", "would be"], a: "will be" },
+                        { q: "The old church (to restore) next year.", o: ["will restore", "will be restored", "is restored"], a: "will be restored" },
+                        { q: "I suggest that she (to apply) for the position.", o: ["applies", "apply", "applied"], a: "apply" },
+                        { q: "They (to discuss) the issue for hours without reaching a conclusion.", o: ["discussed", "have been discussing", "had discussed"], a: "have been discussing" },
+                        { q: "He spoke about the places he (to visit).", o: ["visited", "had visited", "was visiting"], a: "had visited" },
+                        { q: "The car needs (to service).", o: ["to service", "servicing", "be serviced"], a: "servicing" },
+                        { q: "If the weather is nice, the match (to take place) tomorrow.", o: ["takes place", "will take place", "would take place"], a: "will take place" },
+                        { q: "By the time I'm 40, I (to travel) to every continent.", o: ["will travel", "will be traveling", "will have traveled"], a: "will have traveled" },
+                        { q: "It was recommended that all employees (to attend) the training.", o: ["attend", "attends", "attended"], a: "attend" }
+                    ]
+                },
+                prepositionPlacer: {
+                    1: [
+                        { q: "My birthday is ___ July.", o: ["in", "on", "at"], a: "in" },
+                        { q: "The cat is sleeping ___ the table.", o: ["at", "on", "in"], a: "on" },
+                        { q: "Let's meet ___ 5 PM.", o: ["on", "in", "at"], a: "at" },
+                        { q: "The books are ___ the shelf.", o: ["in", "on", "at"], a: "on" },
+                        { q: "School starts ___ 8 AM.", o: ["in", "on", "at"], a: "at" },
+                        { q: "I was born ___ 1995.", o: ["in", "on", "at"], a: "in" },
+                        { q: "The park is ___ my house.", o: ["next to", "on", "at"], a: "next to" },
+                        { q: "He put the keys ___ his pocket.", o: ["on", "in", "at"], a: "in" },
+                        { q: "The meeting is ___ Monday.", o: ["in", "on", "at"], a: "on" },
+                        { q: "I live ___ London.", o: ["in", "on", "at"], a: "in" },
+                        { q: "She is waiting ___ the bus stop.", o: ["in", "on", "at"], a: "at" },
+                        { q: "The movie starts ___ 20 minutes.", o: ["in", "on", "at"], a: "in" },
+                        { q: "There is a picture ___ the wall.", o: ["in", "on", "at"], a: "on" },
+                        { q: "We have a holiday ___ December.", o: ["in", "on", "at"], a: "in" },
+                        { q: "He sits ___ the desk.", o: ["in", "on", "at"], a: "at" },
+                        { q: "My appointment is ___ Friday morning.", o: ["in", "on", "at"], a: "on" },
+                        { q: "The cat is hiding ___ the bed.", o: ["under", "on", "in"], a: "under" },
+                        { q: "I will see you ___ the evening.", o: ["in", "on", "at"], a: "in" },
+                        { q: "The store is ___ the corner.", o: ["in", "on", "at"], a: "on" },
+                        { q: "He was born ___ the 21st of May.", o: ["in", "on", "at"], a: "on" },
+                        { q: "She is ___ home right now.", o: ["in", "on", "at"], a: "at" },
+                        { q: "The supermarket is ___ the post office.", o: ["opposite", "at", "on"], a: "opposite" },
+                        { q: "We arrived ___ the airport.", o: ["in", "on", "at"], a: "at" },
+                        { q: "The train arrives ___ platform 3.", o: ["in", "on", "at"], a: "at" },
+                        { q: "I'll be there ___ a moment.", o: ["in", "on", "at"], a: "in" },
+                        { q: "The bank is ___ the library and the school.", o: ["between", "among", "at"], a: "between" },
+                        { q: "He is standing ___ the door.", o: ["in", "on", "at"], a: "at" },
+                        { q: "The party is ___ my friend's house.", o: ["in", "on", "at"], a: "at" },
+                        { q: "We will meet ___ noon.", o: ["in", "on", "at"], a: "at" },
+                        { q: "The flowers are ___ the vase.", o: ["in", "on", "at"], a: "in" }
+                    ],
+                    2: [
+                        { q: "He has been working here ___ ten years.", o: ["since", "for", "by"], a: "for" },
+                        { q: "I will be finished ___ the time you get back.", o: ["by", "at", "for"], a: "by" },
+                        { q: "He is interested ___ learning new languages.", o: ["in", "on", "about"], a: "in" },
+                        { q: "The package should arrive ___ a week.", o: ["within", "at", "on"], a: "within" },
+                        { q: "She is good ___ playing tennis.", o: ["in", "at", "on"], a: "at" },
+                        { q: "The book was written ___ Jane Austen.", o: ["from", "by", "with"], a: "by" },
+                        { q: "We are responsible ___ our actions.", o: ["of", "for", "to"], a: "for" },
+                        { q: "He is married ___ a doctor.", o: ["with", "to", "by"], a: "to" },
+                        { q: "This is a gift ___ you.", o: ["of", "for", "to"], a: "for" },
+                        { q: "I am looking forward ___ seeing you.", o: ["at", "to", "for"], a: "to" },
+                        { q: "She is allergic ___ cats.", o: ["with", "from", "to"], a: "to" },
+                        { q: "He is afraid ___ spiders.", o: ["of", "from", "with"], a: "of" },
+                        { q: "We walked ___ the park.", o: ["through", "across", "along"], a: "through" },
+                        { q: "The ball flew ___ the window.", o: ["over", "through", "across"], a: "over" },
+                        { q: "This cake is made ___ flour, sugar, and eggs.", o: ["of", "from", "with"], a: "with" },
+                        { q: "She has been studying ___ 2020.", o: ["since", "for", "from"], a: "since" },
+                        { q: "He is famous ___ his novels.", o: ["of", "for", "with"], a: "for" },
+                        { q: "I am tired ___ waiting.", o: ["of", "from", "with"], a: "of" },
+                        { q: "She insisted ___ paying for the meal.", o: ["in", "on", "at"], a: "on" },
+                        { q: "We are proud ___ our team.", o: ["of", "for", "with"], a: "of" },
+                        { q: "He apologized ___ his mistake.", o: ["of", "for", "to"], a: "for" },
+                        { q: "The movie is based ___ a true story.", o: ["in", "on", "at"], a: "on" },
+                        { q: "She is worried ___ her exam results.", o: ["of", "for", "about"], a: "about" },
+                        { q: "He is passionate ___ music.", o: ["of", "for", "about"], a: "about" },
+                        { q: "This is different ___ the other one.", o: ["of", "from", "with"], a: "from" },
+                        { q: "She is keen ___ sports.", o: ["in", "on", "at"], a: "on" },
+                        { q: "He is accused ___ theft.", o: ["of", "for", "with"], a: "of" },
+                        { q: "I agree ___ you.", o: ["to", "with", "on"], a: "with" },
+                        { q: "Let's talk ___ our plans.", o: ["of", "for", "about"], a: "about" },
+                        { q: "She is suffering ___ a headache.", o: ["of", "from", "with"], a: "from" }
+                    ],
+                    3: [
+                        { q: "We walked ___ the river until we found the bridge.", o: ["across", "through", "along"], a: "along" },
+                        { q: "The solution is ___ the scope of this project.", o: ["without", "beyond", "outside"], a: "beyond" },
+                        { q: "He complained ___ the manager about the service.", o: ["at", "to", "with"], a: "to" },
+                        { q: "This product is exempt ___ tax.", o: ["of", "from", "with"], a: "from" },
+                        { q: "We need to act ___ accordance with the rules.", o: ["in", "on", "at"], a: "in" },
+                        { q: "The decision was made ___ of the recent events.", o: ["in light", "in spite", "because"], a: "in light" },
+                        { q: "He succeeded ___ his hard work.", o: ["by means of", "due to", "in spite of"], a: "by means of" },
+                        { q: "The village is situated ___ the mountains.", o: ["between", "among", "within"], a: "among" },
+                        { q: "She is an expert ___ the field of genetics.", o: ["in", "on", "at"], a: "in" },
+                        { q: "The company has a reputation ___ quality.", o: ["of", "for", "with"], a: "for" },
+                        { q: "He has a talent ___ painting.", o: ["of", "for", "with"], a: "for" },
+                        { q: "The new policy is ___ effect from tomorrow.", o: ["in", "on", "at"], a: "in" },
+                        { q: "She is a descendant ___ royalty.", o: ["of", "from", "with"], a: "of" },
+                        { q: "He has a preference ___ tea over coffee.", o: ["of", "for", "with"], a: "for" },
+                        { q: "This is ___ no means an easy task.", o: ["by", "at", "in"], a: "by" },
+                        { q: "The event took place ___ the auspices of the university.", o: ["under", "in", "on"], a: "under" },
+                        { q: "She is eligible ___ the scholarship.", o: ["of", "for", "to"], a: "for" },
+                        { q: "The museum is rich ___ history.", o: ["in", "on", "at"], a: "in" },
+                        { q: "He is content ___ his current salary.", o: ["of", "with", "for"], a: "with" },
+                        { q: "The two countries are ___ war.", o: ["in", "on", "at"], a: "at" },
+                        { q: "He is involved ___ a charity project.", o: ["in", "on", "at"], a: "in" },
+                        { q: "The book is comprised ___ ten chapters.", o: ["of", "with", "from"], a: "of" },
+                        { q: "This is a matter ___ great importance.", o: ["of", "for", "with"], a: "of" },
+                        { q: "She is proficient ___ three languages.", o: ["in", "on", "at"], a: "in" },
+                        { q: "He is dedicated ___ his work.", o: ["to", "with", "for"], a: "to" },
+                        { q: "The project is ___ schedule.", o: ["in", "on", "at"], a: "on" },
+                        { q: "She has a flair ___ design.", o: ["of", "for", "with"], a: "for" },
+                        { q: "The town is located ___ the coast.", o: ["in", "on", "at"], a: "on" },
+                        { q: "He is an authority ___ medieval history.", o: ["in", "on", "at"], a: "on" },
+                        { q: "This is an exception ___ the rule.", o: ["of", "for", "to"], a: "to" }
+                    ]
+                },
+                articleAssistant: {
+                    1: [
+                        { q: "I saw ___ amazing movie last night.", o: ["a", "an", "the"], a: "an" },
+                        { q: "She wants to be ___ doctor.", o: ["a", "an", "no article"], a: "a" },
+                        { q: "___ sun is very bright today.", o: ["A", "An", "The"], a: "The" },
+                        { q: "He is ___ honest man.", o: ["a", "an", "the"], a: "an" },
+                        { q: "Can you pass me ___ salt?", o: ["a", "the", "no article"], a: "the" },
+                        { q: "I need to buy ___ new car.", o: ["a", "an", "the"], a: "a" },
+                        { q: "There is ___ cat on the roof.", o: ["a", "an", "the"], a: "a" },
+                        { q: "I have ___ idea!", o: ["a", "an", "the"], a: "an" },
+                        { q: "She is reading ___ book.", o: ["a", "an", "the"], a: "a" },
+                        { q: "What ___ beautiful day!", o: ["a", "an", "the"], a: "a" },
+                        { q: "I saw ___ eagle flying.", o: ["a", "an", "the"], a: "an" },
+                        { q: "___ moon is full tonight.", o: ["A", "An", "The"], a: "The" },
+                        { q: "He is wearing ___ uniform.", o: ["a", "an", "the"], a: "a" },
+                        { q: "My father is ___ engineer.", o: ["a", "an", "the"], a: "an" },
+                        { q: "This is ___ house where I grew up.", o: ["a", "an", "the"], a: "the" },
+                        { q: "I need ___ hour to finish this.", o: ["a", "an", "the"], a: "an" },
+                        { q: "She is ___ best student in the class.", o: ["a", "an", "the"], a: "the" },
+                        { q: "I would like ___ cup of tea.", o: ["a", "an", "the"], a: "a" },
+                        { q: "He lives in ___ small village.", o: ["a", "an", "the"], a: "a" },
+                        { q: "___ Earth is our planet.", o: ["A", "An", "The"], a: "The" },
+                        { q: "I ate ___ apple for a snack.", o: ["a", "an", "the"], a: "an" },
+                        { q: "He is ___ very talented artist.", o: ["a", "an", "the"], a: "a" },
+                        { q: "She bought ___ umbrella.", o: ["a", "an", "the"], a: "an" },
+                        { q: "___ water in this bottle is cold.", o: ["A", "The", "no article"], a: "The" },
+                        { q: "Can you play ___ guitar?", o: ["a", "the", "no article"], a: "the" },
+                        { q: "I need to find ___ ATM.", o: ["a", "an", "the"], a: "an" },
+                        { q: "He is ___ one-eyed monster.", o: ["a", "an", "the"], a: "a" },
+                        { q: "She is ___ university student.", o: ["a", "an", "the"], a: "a" },
+                        { q: "We went to ___ cinema yesterday.", o: ["a", "the", "no article"], a: "the" },
+                        { q: "I have ___ dog and two cats.", o: ["a", "an", "the"], a: "a" }
+                    ],
+                    2: [
+                        { q: "He plays ___ piano beautifully.", o: ["a", "an", "the"], a: "the" },
+                        { q: "We had ___ lunch at noon.", o: ["a", "the", "no article"], a: "no article" },
+                        { q: "She is ___ tallest girl in the class.", o: ["a", "an", "the"], a: "the" },
+                        { q: "I like listening to ___ music.", o: ["a", "the", "no article"], a: "no article" },
+                        { q: "He is studying ___ history of Ancient Greece.", o: ["a", "the", "no article"], a: "the" },
+                        { q: "___ French is a beautiful language.", o: ["A", "The", "No article"], a: "No article" },
+                        { q: "They live in ___ Netherlands.", o: ["a", "the", "no article"], a: "the" },
+                        { q: "I need to go to ___ hospital to visit a friend.", o: ["a", "the", "no article"], a: "the" },
+                        { q: "___ life is complicated.", o: ["A", "The", "No article"], a: "No article" },
+                        { q: "He was elected ___ president.", o: ["a", "the", "no article"], a: "no article" },
+                        { q: "We sailed across ___ Pacific Ocean.", o: ["a", "the", "no article"], a: "the" },
+                        { q: "She studies ___ biology.", o: ["a", "the", "no article"], a: "no article" },
+                        { q: "___ dogs are loyal animals.", o: ["A", "The", "No article"], a: "No article" },
+                        { q: "He arrived by ___ train.", o: ["a", "the", "no article"], a: "no article" },
+                        { q: "I had ___ breakfast in bed this morning.", o: ["a", "the", "no article"], a: "no article" },
+                        { q: "They are staying at ___ Hilton Hotel.", o: ["a", "the", "no article"], a: "the" },
+                        { q: "I saw ___ movie you recommended.", o: ["a", "an", "the"], a: "the" },
+                        { q: "He is ___ only person who knows the truth.", o: ["a", "an", "the"], a: "the" },
+                        { q: "She plays ___ tennis every weekend.", o: ["a", "the", "no article"], a: "no article" },
+                        { q: "We live on ___ River Thames.", o: ["a", "the", "no article"], a: "the" },
+                        { q: "___ love is a powerful emotion.", o: ["A", "The", "No article"], a: "No article" },
+                        { q: "He broke his leg and is in ___ hospital.", o: ["a", "the", "no article"], a: "no article" },
+                        { q: "I need to see ___ doctor.", o: ["a", "the", "no article"], a: "a" },
+                        { q: "She is from ___ United Kingdom.", o: ["a", "the", "no article"], a: "the" },
+                        { q: "What time is ___ dinner?", o: ["a", "the", "no article"], a: "no article" },
+                        { q: "___ Statue of Liberty is in New York.", o: ["A", "The", "No article"], a: "The" },
+                        { q: "He is interested in ___ art.", o: ["a", "the", "no article"], a: "no article" },
+                        { q: "I read about it in ___ Times newspaper.", o: ["a", "the", "no article"], a: "the" },
+                        { q: "He is learning to play ___ violin.", o: ["a", "the", "no article"], a: "the" },
+                        { q: "I think ___ honesty is the best policy.", o: ["an", "the", "no article"], a: "no article" }
+                    ],
+                    3: [
+                        { q: "This is ___ best meal I have ever had.", o: ["a", "the", "no article"], a: "the" },
+                        { q: "___ happiness is important.", o: ["A", "The", "No article"], a: "No article" },
+                        { q: "___ wisdom is the gift of experience.", o: ["A", "The", "No article"], a: "No article" },
+                        { q: "Mount Everest is in ___ Himalayas.", o: ["a", "the", "no article"], a: "the" },
+                        { q: "She has ___ PhD in chemistry.", o: ["a", "an", "the"], a: "a" },
+                        { q: "We had dinner with ___ Smiths last night.", o: ["a", "the", "no article"], a: "the" },
+                        { q: "He is ___ heir to the throne.", o: ["a", "an", "the"], a: "an" },
+                        { q: "___ rich should help the poor.", o: ["A", "The", "No article"], a: "The" },
+                        { q: "I have ___ little money left.", o: ["a", "the", "no article"], a: "a" },
+                        { q: "I have little money left, not even for ___ bus ticket.", o: ["a", "the", "no article"], a: "a" },
+                        { q: "She speaks ___ Chinese fluently.", o: ["a", "the", "no article"], a: "no article" },
+                        { q: "He is suffering from ___ malaria.", o: ["a", "the", "no article"], a: "no article" },
+                        { q: "___ beauty of the landscape was breathtaking.", o: ["A", "The", "No article"], a: "The" },
+                        { q: "He went to ___ prison for five years.", o: ["a", "the", "no article"], a: "no article" },
+                        { q: "She went to ___ school to meet her son's teacher.", o: ["a", "the", "no article"], a: "the" },
+                        { q: "___ man is a social animal.", o: ["A", "The", "No article"], a: "No article" },
+                        { q: "We traveled by ___ sea.", o: ["a", "the", "no article"], a: "no article" },
+                        { q: "He is ___ MP from our constituency.", o: ["a", "an", "the"], a: "an" },
+                        { q: "___ knowledge is power.", o: ["A", "The", "No article"], a: "No article" },
+                        { q: "This is by far ___ worst movie I have seen.", o: ["a", "the", "no article"], a: "the" },
+                        { q: "I met him by ___ chance.", o: ["a", "the", "no article"], a: "no article" },
+                        { q: "___ Chinese have a rich history.", o: ["A", "The", "No article"], a: "The" },
+                        { q: "He is at ___ work right now.", o: ["a", "the", "no article"], a: "no article" },
+                        { q: "She has ___ good knowledge of physics.", o: ["a", "the", "no article"], a: "a" },
+                        { q: "We need to protect ___ environment.", o: ["an", "the", "no article"], a: "the" },
+                        { q: "He plays for ___ Real Madrid.", o: ["a", "the", "no article"], a: "no article" },
+                        { q: "I go to ___ bed at 11 PM.", o: ["a", "the", "no article"], a: "no article" },
+                        { q: "It's ___ pity that you can't come.", o: ["a", "the", "no article"], a: "a" },
+                        { q: "She has ___ great sense of humor.", o: ["a", "the", "no article"], a: "a" },
+                        { q: "He is in ___ terrible mood today.", o: ["a", "the", "no article"], a: "a" }
+                    ]
+                },
+                wordScramble: {
+                    1: [
+                        { q: "Form a sentence.", o: ["the cat", "sat", "on the mat"], a: "the cat sat on the mat" },
+                        { q: "Form a sentence.", o: ["I", "love", "ice cream"], a: "I love ice cream" },
+                        { q: "Form a sentence.", o: ["is", "The sky", "blue"], a: "The sky is blue" },
+                        { q: "Form a sentence.", o: ["My dog", "big", "is"], a: "My dog is big" },
+                        { q: "Form a sentence.", o: ["She", "a book", "reads"], a: "She reads a book" },
+                        { q: "Form a sentence.", o: ["He", "a car", "drives"], a: "He drives a car" },
+                        { q: "Form a sentence.", o: ["We", "play", "football"], a: "We play football" },
+                        { q: "Form a sentence.", o: ["The sun", "is shining"], a: "The sun is shining" },
+                        { q: "Form a sentence.", o: ["Birds", "are singing"], a: "Birds are singing" },
+                        { q: "Form a sentence.", o: ["My mother", "is cooking"], a: "My mother is cooking" },
+                        { q: "Form a sentence.", o: ["I", "go to", "school"], a: "I go to school" },
+                        { q: "Form a sentence.", o: ["He", "likes", "pizza"], a: "He likes pizza" },
+                        { q: "Form a sentence.", o: ["The baby", "is crying"], a: "The baby is crying" },
+                        { q: "Form a sentence.", o: ["I have", "a pen"], a: "I have a pen" },
+                        { q: "Form a sentence.", o: ["The fish", "swims", "in the water"], a: "The fish swims in the water" },
+                        { q: "Form a sentence.", o: ["She", "is happy"], a: "She is happy" },
+                        { q: "Form a sentence.", o: ["He", "is tall"], a: "He is tall" },
+                        { q: "Form a sentence.", o: ["The house", "is big"], a: "The house is big" },
+                        { q: "Form a sentence.", o: ["I can", "run fast"], a: "I can run fast" },
+                        { q: "Form a sentence.", o: ["She can", "sing well"], a: "She can sing well" },
+                        { q: "Form a sentence.", o: ["He can", "jump high"], a: "He can jump high" },
+                        { q: "Form a sentence.", o: ["We are", "friends"], a: "We are friends" },
+                        { q: "Form a sentence.", o: ["They are", "students"], a: "They are students" },
+                        { q: "Form a sentence.", o: ["The apple", "is red"], a: "The apple is red" },
+                        { q: "Form a sentence.", o: ["I like", "to read", "books"], a: "I like to read books" },
+                        { q: "Form a sentence.", o: ["He wants", "to sleep"], a: "He wants to sleep" },
+                        { q: "Form a sentence.", o: ["She needs", "some help"], a: "She needs some help" },
+                        { q: "Form a sentence.", o: ["The dog", "is barking"], a: "The dog is barking" },
+                        { q: "Form a sentence.", o: ["I am", "a student"], a: "I am a student" },
+                        { q: "Form a sentence.", o: ["The flower", "is beautiful"], a: "The flower is beautiful" }
+                    ],
+                    2: [
+                        { q: "Form a sentence.", o: ["likes to read", "in the library", "My sister"], a: "My sister likes to read in the library" },
+                        { q: "Form a sentence.", o: ["every morning", "for a run", "He goes"], a: "He goes for a run every morning" },
+                        { q: "Form a sentence.", o: ["to the movies", "on weekends", "We like to go"], a: "We like to go to the movies on weekends" },
+                        { q: "Form a sentence.", o: ["is playing", "in the park", "The boy"], a: "The boy is playing in the park" },
+                        { q: "Form a sentence.", o: ["is", "a delicious fruit", "The mango"], a: "The mango is a delicious fruit" },
+                        { q: "Form a sentence.", o: ["is writing", "an email", "My father"], a: "My father is writing an email" },
+                        { q: "Form a sentence.", o: ["are studying", "for their exams", "The students"], a: "The students are studying for their exams" },
+                        { q: "Form a sentence.", o: ["is visiting", "her grandmother", "She"], a: "She is visiting her grandmother" },
+                        { q: "Form a sentence.", o: ["is watching", "a cartoon", "The child"], a: "The child is watching a cartoon" },
+                        { q: "Form a sentence.", o: ["are playing", "a game", "They"], a: "They are playing a game" },
+                        { q: "Form a sentence.", o: ["is listening", "to music", "He"], a: "He is listening to music" },
+                        { q: "Form a sentence.", o: ["are planning", "a trip", "We"], a: "We are planning a trip" },
+                        { q: "Form a sentence.", o: ["is learning", "a new language", "She"], a: "She is learning a new language" },
+                        { q: "Form a sentence.", o: ["is building", "a sandcastle", "The boy"], a: "The boy is building a sandcastle" },
+                        { q: "Form a sentence.", o: ["are having", "a picnic", "The family"], a: "The family are having a picnic" },
+                        { q: "Form a sentence.", o: ["is baking", "a cake", "My mother"], a: "My mother is baking a cake" },
+                        { q: "Form a sentence.", o: ["is fixing", "the car", "The mechanic"], a: "The mechanic is fixing the car" },
+                        { q: "Form a sentence.", o: ["is painting", "a picture", "The artist"], a: "The artist is painting a picture" },
+                        { q: "Form a sentence.", o: ["is planting", "flowers", "The gardener"], a: "The gardener is planting flowers" },
+                        { q: "Form a sentence.", o: ["is teaching", "a lesson", "The teacher"], a: "The teacher is teaching a lesson" },
+                        { q: "Form a sentence.", o: ["is climbing", "a tree", "The monkey"], a: "The monkey is climbing a tree" },
+                        { q: "Form a sentence.", o: ["is flying", "a kite", "The girl"], a: "The girl is flying a kite" },
+                        { q: "Form a sentence.", o: ["is riding", "a bicycle", "He"], a: "He is riding a bicycle" },
+                        { q: "Form a sentence.", o: ["is drinking", "a glass of water", "She"], a: "She is drinking a glass of water" },
+                        { q: "Form a sentence.", o: ["are building", "a new bridge", "The engineers"], a: "The engineers are building a new bridge" },
+                        { q: "Form a sentence.", o: ["is designing", "a website", "The developer"], a: "The developer is designing a website" },
+                        { q: "Form a sentence.", o: ["is exploring", "a cave", "The adventurer"], a: "The adventurer is exploring a cave" },
+                        { q: "Form a sentence.", o: ["is writing", "a new book", "The author"], a: "The author is writing a new book" },
+                        { q: "Form a sentence.", o: ["is directing", "a movie", "The director"], a: "The director is directing a movie" },
+                        { q: "Form a sentence.", o: ["is performing", "an experiment", "The scientist"], a: "The scientist is performing an experiment" }
+                    ],
+                    3: [
+                        { q: "Form a sentence.", o: ["despite the rain", "went for a walk", "The determined hikers"], a: "The determined hikers went for a walk despite the rain" },
+                        { q: "Form a sentence.", o: ["the meeting", "important decisions", "were made during", "Several"], a: "Several important decisions were made during the meeting" },
+                        { q: "Form a sentence.", o: ["is essential", "To learn a new language,", "daily practice"], a: "To learn a new language, daily practice is essential" },
+                        { q: "Form a sentence.", o: ["a beautiful song", "on the piano", "The talented musician played"], a: "The talented musician played a beautiful song on the piano" },
+                        { q: "Form a sentence.", o: ["has been working", "on this project", "for several months", "The team"], a: "The team has been working on this project for several months" },
+                        { q: "Form a sentence.", o: ["a delicious meal", "for her guests", "The chef prepared"], a: "The chef prepared a delicious meal for her guests" },
+                        { q: "Form a sentence.", o: ["a major breakthrough", "in their research", "The scientists announced"], a: "The scientists announced a major breakthrough in their research" },
+                        { q: "Form a sentence.", o: ["a fascinating documentary", "about wildlife", "Last night, we watched"], a: "Last night, we watched a fascinating documentary about wildlife" },
+                        { q: "Form a sentence.", o: ["will be traveling", "to another country", "for the first time", "Next month, she"], a: "Next month, she will be traveling to another country for the first time" },
+                        { q: "Form a sentence.", o: ["an important role", "in our ecosystem", "Bees play"], a: "Bees play an important role in our ecosystem" },
+                        { q: "Form a sentence.", o: ["a new policy", "to improve employee welfare", "The company has introduced"], a: "The company has introduced a new policy to improve employee welfare" },
+                        { q: "Form a sentence.", o: ["a significant impact", "on the global economy", "The recent events have had"], a: "The recent events have had a significant impact on the global economy" },
+                        { q: "Form a sentence.", o: ["a comprehensive report", "on the market trends", "The analyst provided"], a: "The analyst provided a comprehensive report on the market trends" },
+                        { q: "Form a sentence.", o: ["a challenging puzzle", "for over an hour", "He has been trying to solve"], a: "He has been trying to solve a challenging puzzle for over an hour" },
+                        { q: "Form a sentence.", o: ["a remarkable achievement", "for such a young athlete", "Winning the championship was"], a: "Winning the championship was a remarkable achievement for such a young athlete" },
+                        { q: "Form a sentence.", o: ["a series of workshops", "to enhance their skills", "The employees attended"], a: "The employees attended a series of workshops to enhance their skills" },
+                        { q: "Form a sentence.", o: ["a detailed explanation", "of the complex theory", "The professor gave"], a: "The professor gave a detailed explanation of the complex theory" },
+                        { q: "Form a sentence.", o: ["a thorough investigation", "into the matter", "The police have launched"], a: "The police have launched a thorough investigation into the matter" },
+                        { q: "Form a sentence.", o: ["a wide range of products", "to suit different needs", "The store offers"], a: "The store offers a wide range of products to suit different needs" },
+                        { q: "Form a sentence.", o: ["a deep understanding", "of human psychology", "The author has"], a: "The author has a deep understanding of human psychology" },
+                        { q: "Form a sentence.", o: ["a crucial factor", "in our decision-making process", "The cost of the project is"], a: "The cost of the project is a crucial factor in our decision-making process" },
+                        { q: "Form a sentence.", o: ["a variety of activities", "for all age groups", "The community center provides"], a: "The community center provides a variety of activities for all age groups" },
+                        { q: "Form a sentence.", o: ["a brilliant solution", "to the difficult problem", "The clever student came up with"], a: "The clever student came up with a brilliant solution to the difficult problem" },
+                        { q: "Form a sentence.", o: ["a strong commitment", "to environmental protection", "The organization has"], a: "The organization has a strong commitment to environmental protection" },
+                        { q: "Form a sentence.", o: ["a great deal of effort", "into their work", "The successful team put"], a: "The successful team put a great deal of effort into their work" },
+                        { q: "Form a sentence.", o: ["a profound effect", "on his life", "The experience had"], a: "The experience had a profound effect on his life" },
+        
+                        { q: "Form a sentence.", o: ["a clear vision", "for the future of the company", "The new CEO has"], a: "The new CEO has a clear vision for the future of the company" },
+                        { q: "Form a sentence.", o: ["a key element", "of a healthy lifestyle", "Regular exercise is"], a: "Regular exercise is a key element of a healthy lifestyle" },
+                        { q: "Form a sentence.", o: ["a significant contribution", "to the field of science", "Her research has made"], a: "Her research has made a significant contribution to the field of science" },
+                        { q: "Form a sentence.", o: ["a lasting impression", "on everyone he meets", "His charismatic personality leaves"], a: "His charismatic personality leaves a lasting impression on everyone he meets" }
+                    ]
+                },
+                phrasalVerbFixer: {
+                    1: [
+                        { q: "Can you please <mark>investigate</mark> this issue?", o: ["look over", "look into", "look up"], a: "look into" },
+                        { q: "I need to <mark>cancel</mark> the meeting.", o: ["call off", "call on", "call in"], a: "call off" },
+                        { q: "Please <mark>remove</mark> your shoes.", o: ["take off", "take on", "take in"], a: "take off" },
+                        { q: "The car <mark>stopped working</mark> on the highway.", o: ["broke up", "broke down", "broke in"], a: "broke down" },
+                        { q: "He needs to <mark>start</mark> his journey early.", o: ["set up", "set off", "set in"], a: "set off" },
+                        { q: "Can you <mark>increase</mark> the volume?", o: ["turn up", "turn on", "turn in"], a: "turn up" },
+                        { q: "She will <mark>return</mark> soon.", o: ["get back", "get on", "get in"], a: "get back" },
+                        { q: "Please <mark>complete</mark> this form.", o: ["fill in", "fill up", "fill out"], a: "fill out" },
+                        { q: "I will <mark>collect</mark> you from the airport.", o: ["pick up", "pick on", "pick out"], a: "pick up" },
+                        { q: "Don't <mark>quit</mark> trying!", o: ["give up", "give in", "give out"], a: "give up" },
+                        { q: "We need to <mark>discover</mark> what happened.", o: ["find out", "find in", "find on"], a: "find out" },
+                        { q: "He <mark>woke</mark> late this morning.", o: ["got on", "got up", "got in"], a: "got up" },
+                        { q: "Please <mark>be careful</mark>!", o: ["look in", "look on", "look out"], a: "look out" },
+                        { q: "She has to <mark>care for</mark> her younger sister.", o: ["look after", "look for", "look at"], a: "look after" },
+                        { q: "I need to <mark>search for</mark> my keys.", o: ["look after", "look for", "look at"], a: "look for" },
+                        { q: "Let's <mark>continue</mark> walking.", o: ["go on", "go in", "go out"], a: "go on" },
+                        { q: "He <mark>invented</mark> a story.", o: ["made up", "made in", "made on"], a: "made up" },
+                        { q: "Please <mark>wear</mark> your coat.", o: ["put on", "put in", "put out"], a: "put on" },
+                        { q: "They <mark>departed</mark> for the trip.", o: ["set up", "set off", "set in"], a: "set off" },
+                        { q: "I <mark>discarded</mark> the old newspapers.", o: ["threw up", "threw away", "threw in"], a: "threw away" },
+                        { q: "Can you <mark>reduce</mark> the music?", o: ["turn down", "turn off", "turn in"], a: "turn down" },
+                        { q: "He <mark>is friendly with</mark> his colleagues.", o: ["gets on with", "gets in with", "gets up with"], a: "gets on with" },
+                        { q: "The plane will <mark>depart</mark> in an hour.", o: ["take off", "take on", "take in"], a: "take off" },
+                        { q: "Please <mark>extinguish</mark> the lights.", o: ["turn on", "turn off", "turn in"], a: "turn off" },
+                        { q: "I need to <mark>test</mark> these new shoes.", o: ["try on", "try in", "try out"], a: "try out" },
+                        { q: "Let's <mark>meet</mark> for coffee.", o: ["get together", "get on", "get in"], a: "get together" },
+                        { q: "He is trying to <mark>stop</mark> smoking.", o: ["give up", "give in", "give out"], a: "give up" },
+                        { q: "She <mark>resembles</mark> her mother.", o: ["takes after", "takes on", "takes in"], a: "takes after" },
+                        { q: "Please <mark>wait</mark> a moment.", o: ["hold on", "hold in", "hold out"], a: "hold on" },
+                        { q: "The meeting was <mark>postponed</mark>.", o: ["put off", "put on", "put in"], a: "put off" }
+                    ],
+                    2: [
+                        { q: "She will <mark>recover from</mark> the illness soon.", o: ["get by", "get over", "get on"], a: "get over" },
+                        { q: "He had to <mark>invent</mark> a story to explain his absence.", o: ["make up", "make out", "make for"], a: "make up" },
+                        { q: "We need to <mark>postpone</mark> the event.", o: ["put off", "put on", "put up"], a: "put off" },
+                        { q: "I will <mark>continue</mark> working on this project.", o: ["carry out", "carry on", "carry off"], a: "carry on" },
+                        { q: "The detective will <mark>investigate</mark> the case.", o: ["look into", "look over", "look up to"], a: "look into" },
+                        { q: "I accidentally <mark>met</mark> an old friend yesterday.", o: ["ran into", "ran over", "ran out of"], a: "ran into" },
+                        { q: "We have <mark>exhausted</mark> our supply of coffee.", o: ["run into", "run over", "run out of"], a: "run out of" },
+                        { q: "Can you <mark>tolerate</mark> the noise?", o: ["put up with", "put on", "put in"], a: "put up with" },
+                        { q: "He needs to <mark>reduce</mark> his sugar intake.", o: ["cut down on", "cut in", "cut off"], a: "cut down on" },
+                        { q: "She <mark>rejected</mark> his proposal.", o: ["turned down", "turned off", "turned in"], a: "turned down" },
+                        { q: "The new product will be <mark>released</mark> next month.", o: ["brought out", "brought in", "brought on"], a: "brought out" },
+                        { q: "He was <mark>raised</mark> by his grandparents.", o: ["brought up", "brought in", "brought on"], a: "brought up" },
+                        { q: "I need to <mark>review</mark> my notes before the exam.", o: ["look into", "look over", "look up to"], a: "look over" },
+                        { q: "He <mark>admires</mark> his older brother.", o: ["looks into", "looks over", "looks up to"], a: "looks up to" },
+                        { q: "She <mark>fainted</mark> from the heat.", o: ["passed out", "passed away", "passed by"], a: "passed out" },
+                        { q: "His grandfather <mark>died</mark> last year.", o: ["passed out", "passed away", "passed by"], a: "passed away" },
+                        { q: "I will <mark>support</mark> you no matter what.", o: ["back up", "back in", "back on"], a: "back up" },
+                        { q: "Please <mark>start</mark> your work.", o: ["get on with", "get in with", "get up with"], a: "get on with" },
+                        { q: "We need to <mark>deal with</mark> this problem now.", o: ["sort out", "sort in", "sort on"], a: "sort out" },
+                        { q: "He <mark>boasted</mark> about his achievements.", o: ["showed off", "showed in", "showed on"], a: "showed off" },
+                        { q: "She <mark>arrived unexpectedly</mark> at the party.", o: ["turned up", "turned on", "turned in"], a: "turned up" },
+                        { q: "I need to <mark>find in a dictionary</mark> this word.", o: ["look up", "look in", "look on"], a: "look up" },
+                        { q: "They <mark>quarreled</mark> last night.", o: ["fell out", "fell in", "fell on"], a: "fell out" },
+                        { q: "He is trying to <mark>save</mark> money for a new car.", o: ["put aside", "put on", "put in"], a: "put aside" },
+                        { q: "I can't <mark>distinguish</mark> what he is saying.", o: ["make out", "make up", "make for"], a: "make out" },
+                        { q: "The plan <mark>failed</mark>.", o: ["fell through", "fell in", "fell on"], a: "fell through" },
+                        { q: "He <mark>manages</mark> on a small salary.", o: ["gets by", "gets on", "gets in"], a: "gets by" },
+                        { q: "She <mark>submitted</mark> her assignment.", o: ["handed in", "handed out", "handed on"], a: "handed in" },
+                        { q: "The teacher <mark>distributed</mark> the worksheets.", o: ["handed in", "handed out", "handed on"], a: "handed out" },
+                        { q: "He decided to <mark>participate in</mark> the competition.", o: ["go in for", "go on", "go out"], a: "go in for" }
+                    ],
+                    3: [
+                        { q: "We need to <mark>tolerate</mark> this noise for a little longer.", o: ["put up with", "put down", "put on"], a: "put up with" },
+                        { q: "The company is trying to <mark>reduce</mark> its expenses.", o: ["cut down on", "cut out for", "cut in on"], a: "cut down on" },
+                        { q: "He needs to <mark>compensate for</mark> his mistake.", o: ["make up for", "make do with", "make off with"], a: "make up for" },
+                        { q: "I can't <mark>understand</mark> what he is saying.", o: ["make out", "make up", "make for"], a: "make out" },
+                        { q: "She needs to <mark>review</mark> her Spanish before the trip.", o: ["brush up on", "catch up on", "read up on"], a: "brush up on" },
+                        { q: "I need to <mark>get the latest information on</mark> the news.", o: ["brush up on", "catch up on", "read up on"], a: "catch up on" },
+                        { q: "We <mark>encountered</mark> some unexpected problems.", o: ["came up against", "came across", "came into"], a: "came up against" },
+                        { q: "He <mark>inherited</mark> a large sum of money.", o: ["came up against", "came across", "came into"], a: "came into" },
+                        { q: "She is not <mark>suited for</mark> this kind of work.", o: ["cut down on", "cut out for", "cut in on"], a: "cut out for" },
+                        { q: "I need to <mark>manage with</mark> what I have.", o: ["make up for", "make do with", "make off with"], a: "make do with" },
+                        { q: "The thief <mark>stole</mark> the jewels.", o: ["made up for", "make do with", "make off with"], a: "make off with" },
+                        { q: "He is trying to <mark>impress</mark> his boss.", o: ["play up to", "play down", "play on"], a: "play up to" },
+                        { q: "She tried to <mark>minimize the importance of</mark> the incident.", o: ["play up to", "play down", "play on"], a: "play down" },
+                        { q: "The lawyer will <mark>represent</mark> him in court.", o: ["stand up for", "stand in for", "stand for"], a: "stand in for" },
+                        { q: "You need to <mark>defend</mark> your beliefs.", o: ["stand up for", "stand in for", "stand for"], a: "stand up for" },
+                        { q: "What does this abbreviation <mark>represent</mark>?", o: ["stand up for", "stand in for", "stand for"], a: "stand for" },
+                        { q: "We need to <mark>complete</mark> this task.", o: ["get through", "get over", "get by"], a: "get through" },
+                        { q: "The project was difficult, but we <mark>managed</mark>.", o: ["pulled it off", "pulled over", "pulled through"], a: "pulled it off" },
+                        { q: "The doctor said he will <mark>survive</mark>.", o: ["pull it off", "pull over", "pull through"], a: "pull through" },
+                        { q: "The police car told him to <mark>stop at the side of the road</mark>.", o: ["pull it off", "pull over", "pull through"], a: "pull over" },
+                        { q: "He needs to <mark>fulfill</mark> his promises.", o: ["live up to", "live on", "live with"], a: "live up to" },
+                        { q: "It's a difficult situation, but you have to <mark>accept</mark> it.", o: ["live up to", "live on", "live with"], a: "live with" },
+                        { q: "They <mark>survive on</mark> a small income.", o: ["live up to", "live on", "live with"], a: "live on" },
+                        { q: "She <mark>scolded</mark> him for being late.", o: ["told off", "told on", "told apart"], a: "told off" },
+                        { q: "The plan didn't <mark>succeed</mark> as expected.", o: ["come off", "come on", "come out"], a: "come off" },
+                        { q: "I <mark>happened to find</mark> this old photo in a drawer.", o: ["came across", "came into", "came up with"], a: "came across" },
+                        { q: "She <mark>devised</mark> a brilliant plan.", o: ["came across", "came into", "came up with"], a: "came up with" },
+                        { q: "We need to <mark>postpone</mark> our decision.", o: ["hold off on", "hold on", "hold out for"], a: "hold off on" },
+                        { q: "They are <mark>waiting for</mark> a better offer.", o: ["hold off on", "hold on", "hold out for"], a: "hold out for" },
+                        { q: "He <mark>deceived</mark> me with his lies.", o: ["took me in", "took me on", "took me up on"], a: "took me in" }
+                    ]
+                },
+                confusingWords: {
+                    1: [
+                        { q: "___ going to the park.", o: ["Their", "There", "They're"], a: "They're" },
+                        { q: "Is this ___ book?", o: ["your", "you're"], a: "your" },
+                        { q: "The dog wagged ___ tail.", o: ["it's", "its"], a: "its" },
+                        { q: "Please put the book over ___.", o: ["their", "there", "they're"], a: "there" },
+                        { q: "___ a good student.", o: ["Your", "You're"], a: "You're" },
+                        { q: "I know ___ going to be a great day.", o: ["it's", "its"], a: "it's" },
+                        { q: "___ house is the one with the red door.", o: ["Their", "There", "They're"], a: "Their" },
+                        { q: "We have ___ many options.", o: ["to", "too", "two"], a: "too" },
+                        { q: "I have ___ apples.", o: ["to", "too", "two"], a: "two" },
+                        { q: "I am going ___ the store.", o: ["to", "too", "two"], a: "to" },
+                        { q: "I can ___ the birds singing.", o: ["hear", "here"], a: "hear" },
+                        { q: "Please come ___.", o: ["hear", "here"], a: "here" },
+                        { q: "I don't ___ if it's a good idea.", o: ["know", "no"], a: "know" },
+                        { q: "There is ___ milk left.", o: ["know", "no"], a: "no" },
+                        { q: "I need to ___ a letter.", o: ["right", "write"], a: "write" },
+                        { q: "Turn ___ at the corner.", o: ["right", "write"], a: "right" },
+                        { q: "The sun is a ___.", o: ["star", "stare"], a: "star" },
+                        { q: "Don't ___ at people.", o: ["star", "stare"], a: "stare" },
+                        { q: "I need some ___ and quiet.", o: ["piece", "peace"], a: "peace" },
+                        { q: "Can I have a ___ of cake?", o: ["piece", "peace"], a: "piece" },
+                        { q: "She ___ the race.", o: ["one", "won"], a: "won" },
+                        { q: "I only have ___ dollar.", o: ["one", "won"], a: "one" },
+                        { q: "I saw a ___ in the forest.", o: ["dear", "deer"], a: "deer" },
+                        { q: "My ___ friend is coming to visit.", o: ["dear", "deer"], a: "dear" },
+                        { q: "What is the ___ today?", o: ["date", "data"], a: "date" },
+                        { q: "We need to collect more ___.", o: ["date", "data"], a: "data" },
+                        { q: "I need to ___ a new pair of shoes.", o: ["buy", "by", "bye"], a: "buy" },
+                        { q: "The book was written ___ him.", o: ["buy", "by", "bye"], a: "by" },
+                        { q: "It's time to say ___.", o: ["buy", "by", "bye"], a: "bye" },
+                        { q: "The ___ is shining brightly.", o: ["sun", "son"], a: "sun" }
+                    ],
+                    2: [
+                        { q: "I would like to ___ your apology.", o: ["accept", "except"], a: "accept" },
+                        { q: "The new policy will ___ everyone.", o: ["affect", "effect"], a: "affect" },
+                        { q: "The story was based on a historical ___.", o: ["event", "affect"], a: "event" },
+                        { q: "She walked ___ the two trees.", o: ["among", "between"], a: "between" },
+                        { q: "I have ___ time for hobbies.", o: ["fewer", "less"], a: "less" },
+                        { q: "He is much taller ___ his brother.", o: ["than", "then"], a: "than" },
+                        { q: "First, we will eat, and ___ we will go to the movies.", o: ["than", "then"], a: "then" },
+                        { q: "I lost a ___ of socks.", o: ["pair", "pear"], a: "pair" },
+                        { q: "A ___ is a type of fruit.", o: ["pair", "pear"], a: "pear" },
+                        { q: "What is the ___ of the story?", o: ["moral", "morale"], a: "moral" },
+                        { q: "The team's ___ was high after the victory.", o: ["moral", "morale"], a: "morale" },
+                        { q: "The airplane is in the ___.", o: ["air", "heir"], a: "air" },
+                        { q: "He is the ___ to the throne.", o: ["air", "heir"], a: "heir" },
+                        { q: "The cat is on the ___.", o: ["floor", "flour"], a: "floor" },
+                        { q: "We need some ___ to bake a cake.", o: ["floor", "flour"], a: "flour" },
+                        { q: "I can't ___ to see you.", o: ["wait", "weight"], a: "wait" },
+                        { q: "What is your ___?", o: ["wait", "weight"], a: "weight" },
+                        { q: "She has beautiful ___.", o: ["hair", "hare"], a: "hair" },
+                        { q: "A ___ is a fast-running animal.", o: ["hair", "hare"], a: "hare" },
+                        { q: "The knight is wearing armor made of ___.", o: ["steel", "steal"], a: "steel" },
+                        { q: "It is wrong to ___.", o: ["steel", "steal"], a: "steal" },
+                        { q: "The ___ is stormy today.", o: ["sea", "see"], a: "sea" },
+                        { q: "I can ___ you clearly.", o: ["sea", "see"], a: "see" },
+                        { q: "He is a ___ person.", o: ["week", "weak"], a: "weak" },
+                        { q: "There are seven days in a ___.", o: ["week", "weak"], a: "week" },
+                        { q: "I need to check the ___ forecast.", o: ["weather", "whether"], a: "weather" },
+                        { q: "I don't know ___ to go or not.", o: ["weather", "whether"], a: "whether" },
+                        { q: "This is the main ___ to the city.", o: ["road", "rode"], a: "road" },
+                        { q: "He ___ his bicycle to school.", o: ["road", "rode"], a: "rode" },
+                        { q: "Everyone came ___ me.", o: ["accept", "except"], a: "except" }
+                    ],
+                    3: [
+                        { q: "She gave me some good ___.", o: ["advice", "advise"], a: "advice" },
+                        { q: "What is the ___ of our country?", o: ["capital", "capitol"], a: "capital" },
+                        { q: "The speech was very ___.", o: ["inspiring", "uninterested"], a: "inspiring" },
+                        { q: "He tried to ___ that he was innocent.", o: ["imply", "infer"], a: "imply" },
+                        { q: "The new rules will not be ___ for another month.", o: ["effective", "affective"], a: "effective" },
+                        { q: "The school ___ is very strict.", o: ["principal", "principle"], a: "principal" },
+                        { q: "It's against my ___ to lie.", o: ["principals", "principles"], a: "principles" },
+                        { q: "The wine ___ the meal perfectly.", o: ["complements", "compliments"], a: "complements" },
+                        { q: "She received many ___ on her new dress.", o: ["complements", "compliments"], a: "compliments" },
+                        { q: "The car was ___ at the red light.", o: ["stationary", "stationery"], a: "stationary" },
+                        { q: "I need to buy some ___ for the office.", o: ["stationary", "stationery"], a: "stationery" },
+                        { q: "The ___ of the new policy was positive.", o: ["affect", "effect"], a: "effect" },
+                        { q: "He is a ___ member of the community.", o: ["prominent", "preeminent"], a: "prominent" },
+                        { q: "She is the ___ expert in her field.", o: ["prominent", "preeminent"], a: "preeminent" },
+                        { q: "The government needs to be ___ with its spending.", o: ["discreet", "discrete"], a: "discreet" },
+                        { q: "The data is divided into ___ categories.", o: ["discreet", "discrete"], a: "discrete" },
+                        { q: "The company tried to ___ the problem.", o: ["elude", "allude"], a: "elude" },
+                        { q: "He ___ to a previous conversation.", o: ["eluded", "alluded"], a: "alluded" },
+                        { q: "The book is an ___ of a famous novel.", o: ["illusion", "allusion"], a: "allusion" },
+                        { q: "The magician created an optical ___.", o: ["illusion", "allusion"], a: "illusion" },
+                        { q: "The committee will ___ the new proposal.", o: ["appraise", "apprise"], a: "appraise" },
+                        { q: "Please ___ me of any updates.", o: ["appraise", "apprise"], a: "apprise" },
+                        { q: "The patient is in a ___ state.", o: ["conscience", "conscious"], a: "conscious" },
+                        { q: "He has a guilty ___.", o: ["conscience", "conscious"], a: "conscience" },
+                        { q: "The council will ___ the new law.", o: ["counsel", "council"], a: "council" },
+                        { q: "I need your ___ on this matter.", o: ["counsel", "council"], a: "counsel" },
+                        { q: "The desert is a ___ place.", o: ["barren", "baron"], a: "barren" },
+                        { q: "The ___ owned a large estate.", o: ["barren", "baron"], a: "baron" },
+                        { q: "We need to ___ that this doesn't happen again.", o: ["ensure", "insure"], a: "ensure" },
+                        { q: "I need to ___ my car against theft.", o: ["ensure", "insure"], a: "insure" }
+                    ]
+                }
+            };
+
+            // --- CORE LOGIC ---
+            function init() {
+                updateUI();
+                loadQuestion();
+            }
+
+            function updateUI() {
+                scoreCounter.textContent = state.score;
+                const oldLevel = state.level;
+                
+                const levelCaps = {1: 1000, 2: 3000, 3: 3000};
+                const prevLevelCaps = {1: 0, 2: 1000, 3: 3000};
+
+                if (state.score >= 3000) state.level = 3;
+                else if (state.score >= 1000) state.level = 2;
+                else state.level = 1;
+
+                const currentCap = levelCaps[state.level];
+                const prevCap = prevLevelCaps[state.level];
+                const progress = state.level === 3 ? 100 : ((state.score - prevCap) / (currentCap - prevCap)) * 100;
+                levelProgressBar.style.width = `${progress}%`;
+
+                const levelNames = { 1: "Novice", 2: "Apprentice", 3: "Pro" };
+                levelIndicator.textContent = `Level ${state.level}: ${levelNames[state.level]}`;
+                
+                if(state.level > oldLevel) {
+                    triggerLevelUp();
+                }
+            }
+
+            function switchActivity(activityName) {
+                state.currentActivity = activityName;
+                activityTabs.forEach(tab => {
+                    tab.classList.toggle('active', tab.dataset.activity === activityName);
+                });
+                activityContents.forEach(content => {
+                    content.classList.toggle('hidden', content.id !== activityName);
+                });
+                loadQuestion();
+            }
+
+            function loadQuestion() {
+                state.attempts = 0;
+                const activity = state.currentActivity;
+                const activityQuestions = questions[activity][state.level];
+                const recentlyAskedIndices = state.recentlyAsked[activity];
+                const totalQuestions = activityQuestions.length;
+                const maxHistory = 10;
+
+                let questionIndex;
+
+                // Only apply the non-repeat logic if there are more questions than our history limit
+                if (totalQuestions > maxHistory) {
+                    // Find an index that hasn't been used recently
+                    do {
+                        questionIndex = Math.floor(Math.random() * totalQuestions);
+                    } while (recentlyAskedIndices.includes(questionIndex));
+                } else {
+                    // If the pool is too small, just pick any random question
+                    questionIndex = Math.floor(Math.random() * totalQuestions);
+                }
+                
+                state.currentQuestion = activityQuestions[questionIndex];
+
+                // Update the history of recently asked questions
+                recentlyAskedIndices.push(questionIndex);
+                if (recentlyAskedIndices.length > maxHistory) {
+                    recentlyAskedIndices.shift(); // Remove the oldest question index
+                }
+
+                const container = document.getElementById(activity);
+                container.innerHTML = ''; // Clear previous question
+
+                if (state.currentActivity === 'wordScramble') {
+                    renderWordScramble(container);
+                } else {
+                    renderMultipleChoice(container);
+                }
+            }
+
+            function renderMultipleChoice(container) {
+                const questionEl = document.createElement('p');
+                questionEl.innerHTML = state.currentQuestion.q.replace(/\(([^)]+)\)/, '<strong>[___]</strong>');
+                questionEl.className = 'text-xl mb-6 text-center text-gray-300';
+                container.appendChild(questionEl);
+
+                const optionsGrid = document.createElement('div');
+                optionsGrid.className = 'grid grid-cols-1 md:grid-cols-2 gap-4';
+                
+                state.currentQuestion.o.forEach(option => {
+                    const btn = document.createElement('button');
+                    btn.textContent = option;
+                    btn.className = 'option-btn w-full bg-gray-700 hover:bg-indigo-600 border-2 border-gray-600 p-4 rounded-lg text-lg';
+                    btn.onclick = () => checkAnswer(option, btn);
+                    optionsGrid.appendChild(btn);
+                });
+                container.appendChild(optionsGrid);
+            }
+
+            function renderWordScramble(container) {
+                const instruction = document.createElement('p');
+                instruction.textContent = state.currentQuestion.q;
+                instruction.className = 'text-xl mb-4 text-center text-gray-300';
+                container.appendChild(instruction);
+
+                const dropZone = document.createElement('div');
+                dropZone.id = 'dropZone';
+                dropZone.className = 'word-scramble-dropzone p-4 mb-4 bg-gray-900 rounded-lg border-2 border-dashed border-gray-600 flex flex-wrap gap-2 items-center justify-center';
+                container.appendChild(dropZone);
+
+                const wordBank = document.createElement('div');
+                wordBank.id = 'wordBank';
+                wordBank.className = 'p-4 bg-gray-700 rounded-lg flex flex-wrap gap-2 items-center justify-center';
+                container.appendChild(wordBank);
+
+                // Shuffle words for the bank
+                state.currentQuestion.o.sort(() => Math.random() - 0.5).forEach((word, index) => {
+                    const wordEl = document.createElement('div');
+                    wordEl.textContent = word;
+                    wordEl.id = `word-${index}`;
+                    wordEl.draggable = true;
+                    wordEl.className = 'word-block bg-indigo-600 p-2 px-4 rounded-md text-white shadow-md';
+                    wordBank.appendChild(wordEl);
+                });
+                
+                const checkBtn = document.createElement('button');
+                checkBtn.textContent = 'Check Answer';
+                checkBtn.className = 'mt-6 w-full bg-green-600 hover:bg-green-700 p-3 rounded-lg text-lg font-bold';
+                checkBtn.onclick = () => checkScrambleAnswer();
+                container.appendChild(checkBtn);
+                
+                setupDragAndDrop();
+            }
+
+            function checkAnswer(selectedOption, btn) {
+                state.attempts++;
+                const isCorrect = selectedOption === state.currentQuestion.a;
+                
+                if(isCorrect) {
+                    let pointsAwarded = 0;
+                    if (state.attempts === 1) {
+                        pointsAwarded = 10;
+                        state.score += 10;
+                    } else {
+                        pointsAwarded = 5;
+                        state.score += 5;
+                    }
+                    
+                    btn.classList.add('correct');
+                    playSound(true);
+                    showFloatingFeedback(`+${pointsAwarded}`, btn);
+                    
+                    document.querySelectorAll('.option-btn').forEach(b => b.disabled = true);
+                    
+                    setTimeout(() => {
+                        updateUI();
+                        loadQuestion();
+                    }, 1000);
+
+                } else {
+                    btn.classList.add('incorrect');
+                    btn.disabled = true;
+                    playSound(false);
+                    
+                    if (state.attempts === 2) {
+                       document.querySelectorAll('.option-btn').forEach(b => {
+                           if(b.textContent === state.currentQuestion.a) {
+                               b.classList.add('correct');
+                           }
+                           b.disabled = true;
+                       });
+                       setTimeout(() => {
+                           loadQuestion();
+                       }, 2000);
+                    }
+                }
+            }
+            
+            function checkScrambleAnswer() {
+                const dropZone = document.getElementById('dropZone');
+                const words = Array.from(dropZone.children).map(child => child.textContent).join(' ');
+                
+                const isCorrect = words === state.currentQuestion.a;
+
+                state.attempts++; // Always count as one attempt for scramble
+                
+                if (isCorrect) {
+                    state.score += 10;
+                    dropZone.style.borderColor = '#10b981';
+                    playSound(true);
+                    showFloatingFeedback("+10", dropZone);
+
+                    setTimeout(() => {
+                        updateUI();
+                        loadQuestion();
+                    }, 1500);
+                } else {
+                    dropZone.style.borderColor = '#ef4444';
+                    playSound(false);
+                    // Add a shake animation
+                    dropZone.animate([
+                        { transform: 'translateX(0px)' },
+                        { transform: 'translateX(-10px)' },
+                        { transform: 'translateX(10px)' },
+                        { transform: 'translateX(-10px)' },
+                        { transform: 'translateX(0px)' },
+                    ], { duration: 500, iterations: 1 });
+                }
+            }
+
+
+            // --- GAMIFICATION & EFFECTS ---
+            
+            function playSound(isCorrect) {
+                Tone.start();
+                if (isCorrect) {
+                    synth.triggerAttackRelease("C5", "8n");
+                } else {
+                    synth.triggerAttackRelease("C3", "8n");
+                }
+            }
+            
+            function showFloatingFeedback(text, element) {
+                const rect = element.getBoundingClientRect();
+                const floatingText = document.createElement('div');
+                floatingText.textContent = text;
+                floatingText.className = 'floating-text';
+                floatingText.style.left = `${rect.left + rect.width / 2 - 20}px`;
+                floatingText.style.top = `${rect.top}px`;
+
+                feedbackContainer.appendChild(floatingText);
+
+                setTimeout(() => {
+                    floatingText.remove();
+                }, 1500);
+            }
+
+            function triggerLevelUp() {
+                const levelNames = { 2: "Apprentice", 3: "Pro" };
+                levelUpMessage.textContent = `You are now a Level ${state.level}: ${levelNames[state.level]}! New challenges await!`;
+                levelUpModal.classList.remove('hidden');
+                
+                for (let i = 0; i < 100; i++) {
+                    createConfetti();
+                }
+
+                setTimeout(() => {
+                    levelUpModal.classList.add('hidden');
+                    confettiContainer.innerHTML = '';
+                }, 4000);
+            }
+
+            function createConfetti() {
+                const confetti = document.createElement('div');
+                confetti.classList.add('confetti');
+                confetti.style.left = Math.random() * 100 + 'vw';
+                confetti.style.animationDuration = Math.random() * 2 + 3 + 's';
+                confetti.style.backgroundColor = `hsl(${Math.random() * 360}, 100%, 50%)`;
+                confetti.style.transform = `rotate(${Math.random() * 360}deg)`;
+                confettiContainer.appendChild(confetti);
+            }
+
+            // --- DRAG & DROP LOGIC ---
+            function setupDragAndDrop() {
+                const draggables = document.querySelectorAll('.word-block');
+                const containers = [document.getElementById('wordBank'), document.getElementById('dropZone')];
+                let draggedItem = null;
+
+                draggables.forEach(draggable => {
+                    draggable.addEventListener('dragstart', () => {
+                        draggedItem = draggable;
+                        setTimeout(() => draggable.style.opacity = '0.5', 0);
+                    });
+
+                    draggable.addEventListener('dragend', () => {
+                        setTimeout(() => {
+                           draggedItem.style.opacity = '1';
+                           draggedItem = null;
+                        }, 0);
+                    });
+                });
+                
+                containers.forEach(container => {
+                    container.addEventListener('dragover', e => {
+                        e.preventDefault();
+                    });
+
+                    container.addEventListener('drop', e => {
+                        e.preventDefault();
+                        if(draggedItem) {
+                            container.appendChild(draggedItem);
+                        }
+                    });
+                });
+            }
+
+
+            // --- EVENT LISTENERS ---
+            activityTabs.forEach(tab => {
+                tab.addEventListener('click', () => {
+                    switchActivity(tab.dataset.activity);
+                });
+            });
+
+            // --- INITIALIZATION ---
+            init();
+        });
+    </script>
+</body>
+</html>
+
+
+
+
